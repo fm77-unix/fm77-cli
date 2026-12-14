@@ -1,0 +1,10 @@
+# fm77-cli demo script
+# Boot FM-77, wait for the screen to settle, then type a short BASIC line.
+# Requires valid ROM images in roms/ (see README.md).
+
+wait 120
+type "PRINT \"HELLO FROM FM77CLI\""
+key ENTER
+wait 180
+snapshot scripts/hello-output.ppm
+quit
