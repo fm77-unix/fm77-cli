@@ -103,10 +103,11 @@ endif()
 
 set(CLI_SRCS
     src/cli/osd.cpp
-    src/cli/main.cpp
 )
 
-add_executable(fm77cli
+# The emulator core is an object library so that extra headless tools can drive
+# the real devices (see tools/probe.cpp) without duplicating the source list.
+add_library(fm77core OBJECT
     ${FRAMEWORK_SRCS}
     ${DEVICE_SRCS}
     ${FMGEN_SRCS}
@@ -114,7 +115,7 @@ add_executable(fm77cli
     ${CLI_SRCS}
 )
 
-target_include_directories(fm77cli PRIVATE
+target_include_directories(fm77core PUBLIC
     src
     src/vm
     src/vm/fm7
@@ -123,7 +124,7 @@ target_include_directories(fm77cli PRIVATE
     src/cli/compat
 )
 
-target_compile_definitions(fm77cli PRIVATE
+target_compile_definitions(fm77core PUBLIC
     FM77CLI_CLI_BUILD
     ${FM77CLI_MACHINE}
 )
@@ -131,12 +132,33 @@ target_compile_definitions(fm77cli PRIVATE
 # The upstream sources use C++ methods inside anonymous C typedef unions,
 # which clang faithfully warns about but is harmless here.
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-  target_compile_options(fm77cli PRIVATE
+  target_compile_options(fm77core PUBLIC
     -Wno-non-c-typedef-for-linkage
     -Wno-deprecated-declarations
     -Wno-unused-result
   )
 endif()
+
+add_executable(fm77cli src/cli/main.cpp)
+target_link_libraries(fm77cli PRIVATE fm77core)
+
+# Headless, device-level memory-map probes: no 6809 toolchain required.
+# Emits one "probe <name> <STATUS> k=v ..." line per test for the kernel's
+# hardware-validation matrix (xv6-fm77/fm_hwval).
+add_executable(fmprobe tools/probe.cpp)
+target_link_libraries(fmprobe PRIVATE fm77core)
+
+# Bare-metal loader: injects a CMOC-built raw binary into RAM and runs it on
+# the emulated machine, so kernel models can be exercised on a 6809 without
+# owning hardware.  Reports through a RAM mailbox.
+add_executable(run6809 tools/run6809.cpp)
+target_link_libraries(run6809 PRIVATE fm77core)
+
+# Two-CPU boot: kernel on the main 6809, console driver on the sub 6809, with
+# an ASCII readback of the 80x25 console RAM ($C000 on the sub side).  This is
+# the only way to observe a real kernel boot on this machine.
+add_executable(bootfm tools/bootfm.cpp)
+target_link_libraries(bootfm PRIVATE fm77core)
 
 if(WITH_SDL)
   find_package(SDL2 REQUIRED)
@@ -148,5 +170,8 @@ endif()
 
 find_package(Threads REQUIRED)
 target_link_libraries(fm77cli PRIVATE Threads::Threads)
+target_link_libraries(fmprobe PRIVATE Threads::Threads)
+target_link_libraries(run6809 PRIVATE Threads::Threads)
+target_link_libraries(bootfm PRIVATE Threads::Threads)
 
-install(TARGETS fm77cli RUNTIME DESTINATION bin)
+install(TARGETS fm77cli fmprobe run6809 bootfm RUNTIME DESTINATION bin)

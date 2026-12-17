@@ -53,8 +53,40 @@ Dependencies: a C++14 compiler, CMake 3.16+, pthread. The SDL build additionally
 ./build/fm77cli --self-test
 ```
 
-### Script driven (timed key input)
+### Running CMOC-built 6809 programs (`run6809`)
 
+`run6809` loads a raw binary or Motorola S-record into main RAM, points the main
+CPU at it with interrupts masked, and runs the machine for N frames.  The
+program reports through a RAM mailbox, so no console or ROM is needed.
+
+```bash
+./build-_FM7/run6809 -b prog.srec -a 0100 -s 7F00 -m 00F0 -r ../fm7 -f 120
+# mailbox 00F0: 46 4D 00 31 ...
+```
+
+Two things to keep in mind on the FM-7: `$8000-$FFFF` is ROM while the boot ROM
+is mapped (RAM is only `$0000-$7FFF`), and the CPU must be halted/released with
+`SIG_CPU_BUSREQ` rather than `HALTREQ`, which never clears.
+
+### Device-level memory probes (`fmprobe`)
+
+A second binary, `fmprobe`, exercises the real memory map without executing any
+6809 code: it programs the MMR ports (`$FD80-$FD93`), uses the sub-CPU halt latch
+(`$FD05` bit 7) and the shared window (`$FC80-$FCFF`) through the devices.
+
+```bash
+./build/fmprobe --list
+./build/fmprobe -r roms
+# probe mmr_alias OK alias=1 isolation=1 switch=1 restore=1 remap_sees_block=1 persist=1
+# probe shared_window OK window_bytes=128 gated_running=1 access_halted=1 ...
+```
+
+Both CPUs are halted before probing, because without ROM images the reset code
+would otherwise rewrite the probe's own memory. Results describe the *model*, not
+silicon; `xv6-fm77/tests/hw` turns them into evidence for the kernel's
+hardware-validation matrix.
+
+### Script driven (timed key input)
 ```bash
 ./build/fm77cli --script scripts/hello.fms --snapshot out.ppm
 ```

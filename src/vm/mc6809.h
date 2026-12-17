@@ -641,6 +641,23 @@ public:
 	{
 		return pc.w.l;
 	}
+	/* Bare-metal entry for the test harnesses: the 6809 model can start a
+	 * program that was injected into RAM instead of a boot ROM.  Registers
+	 * that matter for a C runtime are set explicitly; the caller is expected
+	 * to have masked interrupts through the CC argument (I and F bits). */
+	void load_entry(uint16_t entry, uint16_t stack, uint8_t ccbits)
+	{
+		pc.w.l = entry;
+		ppc.w.l = entry;
+		s.w.l = stack;
+		u.w.l = 0;
+		x.w.l = 0;
+		y.w.l = 0;
+		dp.w.l = 0;
+		acc.w.l = 0;
+		cc = ccbits;
+	}
+	uint32_t get_sp() { return s.w.l; }
 	// For debug
 	uint32_t get_ix()
 	{

@@ -627,6 +627,17 @@ public:
 	void set_cpu_clock(DEVICE *cpu, uint32_t clocks);
 	// devices
 	DEVICE* get_device(int id);
+
+	// ----------------------------------------
+	// direct device access (headless probe tool, tools/probe.cpp)
+	// ----------------------------------------
+	// These return the live devices so a host-side harness can drive real
+	// memory ports ($FD80-$FD93, $FD05, $FC80) instead of guessing at the
+	// mapping from source.  Read-only: the pointers belong to the machine.
+	FM7_MAINMEM* get_mainmem(void) { return mainmem; }
+	DISPLAY* get_display(void) { return display; }
+	MC6809* get_subcpu(void) { return subcpu; }
+	MC6809* get_maincpu(void) { return maincpu; }
 //	DEVICE* dummy;
 //	DEVICE* first_device;
 //	DEVICE* last_device;

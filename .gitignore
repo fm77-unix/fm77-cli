@@ -3,3 +3,6 @@ build*/
 *.a
 *.ppm
 .DS_Store
+
+# Kanji dictionary RAM image written by the emulator at exit
+roms/*.DAT
